@@ -1658,11 +1658,11 @@ Options::Options()
     this->Register(&m_defaultBottomMargin, "defaultBottomMargin", &m_elementMargins);
 
     m_defaultLeftMargin.SetInfo("Default left margin", "The default left margin");
-    m_defaultLeftMargin.Init(0.0, 0.0, 2.0);
+    m_defaultLeftMargin.Init(0.0, 0.0, 10.0);
     this->Register(&m_defaultLeftMargin, "defaultLeftMargin", &m_elementMargins);
 
     m_defaultRightMargin.SetInfo("Default right margin", "The default right margin");
-    m_defaultRightMargin.Init(0.0, 0.0, 2.0);
+    m_defaultRightMargin.Init(0.0, 0.0, 10.0);
     this->Register(&m_defaultRightMargin, "defaultRightMargin", &m_elementMargins);
 
     m_defaultTopMargin.SetInfo("Default top margin", "The default top margin");
@@ -1690,141 +1690,141 @@ Options::Options()
     /// custom left
 
     m_leftMarginAccid.SetInfo("Left margin accid", "The margin for accid in MEI units");
-    m_leftMarginAccid.Init(1.0, 0.0, 2.0);
+    m_leftMarginAccid.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginAccid, "leftMarginAccid", &m_elementMargins);
 
     m_leftMarginBarLine.SetInfo("Left margin barLine", "The margin for barLine in MEI units");
-    m_leftMarginBarLine.Init(0.0, 0.0, 2.0);
+    m_leftMarginBarLine.Init(0.0, 0.0, 10.0);
     this->Register(&m_leftMarginBarLine, "leftMarginBarLine", &m_elementMargins);
 
     m_leftMarginBeatRpt.SetInfo("Left margin beatRpt", "The margin for beatRpt in MEI units");
-    m_leftMarginBeatRpt.Init(2.0, 0.0, 2.0);
+    m_leftMarginBeatRpt.Init(2.0, 0.0, 10.0);
     this->Register(&m_leftMarginBeatRpt, "leftMarginBeatRpt", &m_elementMargins);
 
     m_leftMarginChord.SetInfo("Left margin chord", "The margin for chord in MEI units");
-    m_leftMarginChord.Init(1.0, 0.0, 2.0);
+    m_leftMarginChord.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginChord, "leftMarginChord", &m_elementMargins);
 
     m_leftMarginClef.SetInfo("Left margin clef", "The margin for clef in MEI units");
-    m_leftMarginClef.Init(1.0, 0.0, 2.0);
+    m_leftMarginClef.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginClef, "leftMarginClef", &m_elementMargins);
 
     m_leftMarginKeySig.SetInfo("Left margin keySig", "The margin for keySig in MEI units");
-    m_leftMarginKeySig.Init(1.0, 0.0, 2.0);
+    m_leftMarginKeySig.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginKeySig, "leftMarginKeySig", &m_elementMargins);
 
     m_leftMarginLeftBarLine.SetInfo("Left margin left barLine", "The margin for left barLine in MEI units");
-    m_leftMarginLeftBarLine.Init(1.0, 0.0, 2.0);
+    m_leftMarginLeftBarLine.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginLeftBarLine, "leftMarginLeftBarLine", &m_elementMargins);
 
     m_leftMarginMensur.SetInfo("Left margin mensur", "The margin for mensur in MEI units");
-    m_leftMarginMensur.Init(1.0, 0.0, 2.0);
+    m_leftMarginMensur.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginMensur, "leftMarginMensur", &m_elementMargins);
 
     m_leftMarginMeterSig.SetInfo("Left margin meterSig", "The margin for meterSig in MEI units");
-    m_leftMarginMeterSig.Init(1.0, 0.0, 2.0);
+    m_leftMarginMeterSig.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginMeterSig, "leftMarginMeterSig", &m_elementMargins);
 
     m_leftMarginMRest.SetInfo("Left margin mRest", "The margin for mRest in MEI units");
-    m_leftMarginMRest.Init(0.0, 0.0, 2.0);
+    m_leftMarginMRest.Init(0.0, 0.0, 10.0);
     this->Register(&m_leftMarginMRest, "leftMarginMRest", &m_elementMargins);
 
     m_leftMarginMRpt2.SetInfo("Left margin mRpt2", "The margin for mRpt2 in MEI units");
-    m_leftMarginMRpt2.Init(0.0, 0.0, 2.0);
+    m_leftMarginMRpt2.Init(0.0, 0.0, 10.0);
     this->Register(&m_leftMarginMRpt2, "leftMarginMRpt2", &m_elementMargins);
 
     m_leftMarginMultiRest.SetInfo("Left margin multiRest", "The margin for multiRest in MEI units");
-    m_leftMarginMultiRest.Init(0.0, 0.0, 2.0);
+    m_leftMarginMultiRest.Init(0.0, 0.0, 10.0);
     this->Register(&m_leftMarginMultiRest, "leftMarginMultiRest", &m_elementMargins);
 
     m_leftMarginMultiRpt.SetInfo("Left margin multiRpt", "The margin for multiRpt in MEI units");
-    m_leftMarginMultiRpt.Init(0.0, 0.0, 2.0);
+    m_leftMarginMultiRpt.Init(0.0, 0.0, 10.0);
     this->Register(&m_leftMarginMultiRpt, "leftMarginMultiRpt", &m_elementMargins);
 
     m_leftMarginNote.SetInfo("Left margin note", "The margin for note in MEI units");
-    m_leftMarginNote.Init(1.0, 0.0, 2.0);
+    m_leftMarginNote.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginNote, "leftMarginNote", &m_elementMargins);
 
     m_leftMarginRest.SetInfo("Left margin rest", "The margin for rest in MEI units");
-    m_leftMarginRest.Init(1.0, 0.0, 2.0);
+    m_leftMarginRest.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginRest, "leftMarginRest", &m_elementMargins);
 
     m_leftMarginRightBarLine.SetInfo("Left margin right barLine", "The margin for right barLine in MEI units");
-    m_leftMarginRightBarLine.Init(1.0, 0.0, 2.0);
+    m_leftMarginRightBarLine.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginRightBarLine, "leftMarginRightBarLine", &m_elementMargins);
 
     m_leftMarginTabDurSym.SetInfo("Left margin tabRhyhtm", "The margin for tabDurSym in MEI units");
-    m_leftMarginTabDurSym.Init(1.0, 0.0, 2.0);
+    m_leftMarginTabDurSym.Init(1.0, 0.0, 10.0);
     this->Register(&m_leftMarginTabDurSym, "leftMarginTabDurSym", &m_elementMargins);
 
     /// custom right
 
     m_rightMarginAccid.SetInfo("Right margin accid", "The right margin for accid in MEI units");
-    m_rightMarginAccid.Init(0.5, 0.0, 2.0);
+    m_rightMarginAccid.Init(0.5, 0.0, 10.0);
     this->Register(&m_rightMarginAccid, "rightMarginAccid", &m_elementMargins);
 
     m_rightMarginBarLine.SetInfo("Right margin barLine", "The right margin for barLine in MEI units");
-    m_rightMarginBarLine.Init(0.0, 0.0, 2.0);
+    m_rightMarginBarLine.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginBarLine, "rightMarginBarLine", &m_elementMargins);
 
     m_rightMarginBeatRpt.SetInfo("Right margin beatRpt", "The right margin for beatRpt in MEI units");
-    m_rightMarginBeatRpt.Init(0.0, 0.0, 2.0);
+    m_rightMarginBeatRpt.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginBeatRpt, "rightMarginBeatRpt", &m_elementMargins);
 
     m_rightMarginChord.SetInfo("Right margin chord", "The right margin for chord in MEI units");
-    m_rightMarginChord.Init(0.0, 0.0, 2.0);
+    m_rightMarginChord.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginChord, "rightMarginChord", &m_elementMargins);
 
     m_rightMarginClef.SetInfo("Right margin clef", "The right margin for clef in MEI units");
-    m_rightMarginClef.Init(1.0, 0.0, 2.0);
+    m_rightMarginClef.Init(1.0, 0.0, 10.0);
     this->Register(&m_rightMarginClef, "rightMarginClef", &m_elementMargins);
 
     m_rightMarginKeySig.SetInfo("Right margin keySig", "The right margin for keySig in MEI units");
-    m_rightMarginKeySig.Init(1.0, 0.0, 2.0);
+    m_rightMarginKeySig.Init(1.0, 0.0, 10.0);
     this->Register(&m_rightMarginKeySig, "rightMarginKeySig", &m_elementMargins);
 
     m_rightMarginLeftBarLine.SetInfo("Right margin left barLine", "The right margin for left barLine in MEI units");
-    m_rightMarginLeftBarLine.Init(1.0, 0.0, 2.0);
+    m_rightMarginLeftBarLine.Init(1.0, 0.0, 10.0);
     this->Register(&m_rightMarginLeftBarLine, "rightMarginLeftBarLine", &m_elementMargins);
 
     m_rightMarginMensur.SetInfo("Right margin mensur", "The right margin for mensur in MEI units");
-    m_rightMarginMensur.Init(1.0, 0.0, 2.0);
+    m_rightMarginMensur.Init(1.0, 0.0, 10.0);
     this->Register(&m_rightMarginMensur, "rightMarginMensur", &m_elementMargins);
 
     m_rightMarginMeterSig.SetInfo("Right margin meterSig", "The right margin for meterSig in MEI units");
-    m_rightMarginMeterSig.Init(1.0, 0.0, 2.0);
+    m_rightMarginMeterSig.Init(1.0, 0.0, 10.0);
     this->Register(&m_rightMarginMeterSig, "rightMarginMeterSig", &m_elementMargins);
 
     m_rightMarginMRest.SetInfo("Right margin mRest", "The right margin for mRest in MEI units");
-    m_rightMarginMRest.Init(0.0, 0.0, 2.0);
+    m_rightMarginMRest.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginMRest, "rightMarginMRest", &m_elementMargins);
 
     m_rightMarginMRpt2.SetInfo("Right margin mRpt2", "The right margin for mRpt2 in MEI units");
-    m_rightMarginMRpt2.Init(0.0, 0.0, 2.0);
+    m_rightMarginMRpt2.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginMRpt2, "rightMarginMRpt2", &m_elementMargins);
 
     m_rightMarginMultiRest.SetInfo("Right margin multiRest", "The right margin for multiRest in MEI units");
-    m_rightMarginMultiRest.Init(0.0, 0.0, 2.0);
+    m_rightMarginMultiRest.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginMultiRest, "rightMarginMultiRest", &m_elementMargins);
 
     m_rightMarginMultiRpt.SetInfo("Right margin multiRpt", "The right margin for multiRpt in MEI units");
-    m_rightMarginMultiRpt.Init(0.0, 0.0, 2.0);
+    m_rightMarginMultiRpt.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginMultiRpt, "rightMarginMultiRpt", &m_elementMargins);
 
     m_rightMarginNote.SetInfo("Right margin note", "The right margin for note in MEI units");
-    m_rightMarginNote.Init(0.0, 0.0, 2.0);
+    m_rightMarginNote.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginNote, "rightMarginNote", &m_elementMargins);
 
     m_rightMarginRest.SetInfo("Right margin rest", "The right margin for rest in MEI units");
-    m_rightMarginRest.Init(0.0, 0.0, 2.0);
+    m_rightMarginRest.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginRest, "rightMarginRest", &m_elementMargins);
 
     m_rightMarginRightBarLine.SetInfo("Right margin right barLine", "The right margin for right barLine in MEI units");
-    m_rightMarginRightBarLine.Init(0.0, 0.0, 2.0);
+    m_rightMarginRightBarLine.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginRightBarLine, "rightMarginRightBarLine", &m_elementMargins);
 
     m_rightMarginTabDurSym.SetInfo("Right margin tabRhyhtm", "The right margin for tabDurSym in MEI units");
-    m_rightMarginTabDurSym.Init(0.0, 0.0, 2.0);
+    m_rightMarginTabDurSym.Init(0.0, 0.0, 10.0);
     this->Register(&m_rightMarginTabDurSym, "rightMarginTabDurSym", &m_elementMargins);
 
     /// custom top
