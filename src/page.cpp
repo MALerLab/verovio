@@ -55,6 +55,7 @@
 #include "functor.h"
 #include "justifyfunctor.h"
 #include "libmei.h"
+#include "measure.h"
 #include "miscfunctor.h"
 #include "pageelement.h"
 #include "pages.h"
@@ -454,6 +455,45 @@ void Page::LayOutHorizontally()
     adjustXPos.SetIncluded({ BARLINE, KEYSIG, METERSIG, TABDURSYM });
     adjustXPos.SetRightBarLinesOnly(true);
     this->Process(adjustXPos);
+
+    // Ruled spacing (fakeverovio): move the first column of each measure to where the rule puts it, from the
+    // start of the system or from the barline before it, unless the glyphs need more room
+    if (doc->GetOptions()->m_spacingRule.GetValue()) {
+        ListOfObjects measures = this->FindAllDescendantsByType(MEASURE);
+        Measure *previous = NULL;
+        const Object *previousSystem = NULL;
+        for (Object *object : measures) {
+            Measure *measure = vrv_cast<Measure *>(object);
+            // (not Measure::IsFirstInSystem: it takes the first measure of a section or an ending for the system's)
+            const Object *system = measure->GetFirstAncestor(SYSTEM);
+            if (system != previousSystem) previous = NULL;
+            previousSystem = system;
+            Alignment *column = NULL;
+            for (Object *child : measure->m_measureAligner.GetChildren()) {
+                Alignment *alignment = vrv_cast<Alignment *>(child);
+                if (alignment->GetRuleTarget() != VRV_UNSET) {
+                    column = alignment;
+                    break;
+                }
+            }
+            if (column) {
+                int actual = column->GetXRel();
+                if (previous) {
+                    actual += previous->m_measureAligner.GetRightAlignment()->GetXRel()
+                        - previous->m_measureAligner.GetRightBarLineAlignment()->GetXRel();
+                }
+                const int shift = column->GetRuleTarget() - actual;
+                if (shift > 0) {
+                    for (Object *child : measure->m_measureAligner.GetChildren()) {
+                        Alignment *alignment = vrv_cast<Alignment *>(child);
+                        if (alignment->GetType() <= ALIGNMENT_MEASURE_LEFT_BARLINE) continue;
+                        alignment->SetXRel(alignment->GetXRel() + shift);
+                    }
+                }
+            }
+            previous = measure;
+        }
+    }
 
     // Adjust the X shift of the Alignment looking at the bounding boxes
     // Look at each LayerElement and change the m_xShift if the bounding box is overlapping

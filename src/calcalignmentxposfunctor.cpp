@@ -9,8 +9,17 @@
 
 //----------------------------------------------------------------------------
 
+#include "accid.h"
 #include "doc.h"
+#include "durationinterface.h"
+#include "keysig.h"
+#include "layerelement.h"
+#include "measure.h"
 #include "system.h"
+
+#include <algorithm>
+#include <cmath>
+#include <tuple>
 
 //----------------------------------------------------------------------------
 
@@ -28,6 +37,7 @@ CalcAlignmentXPosFunctor::CalcAlignmentXPosFunctor(Doc *doc) : DocFunctor(doc)
     m_estimatedJustificationRatio = 1.0;
     m_lastNonTimestamp = NULL;
     m_measureAligner = NULL;
+    m_ruleScale = 0.0;
 }
 
 FunctorCode CalcAlignmentXPosFunctor::VisitAlignment(Alignment *alignment)
@@ -95,6 +105,17 @@ FunctorCode CalcAlignmentXPosFunctor::VisitAlignment(Alignment *alignment)
 
 FunctorCode CalcAlignmentXPosFunctor::VisitMeasure(Measure *measure)
 {
+    if (m_doc->GetOptions()->m_spacingRule.GetValue() && measure->IsMeasuredMusic()) {
+        this->RuleSpace(measure, true);
+        for (Object *child : measure->m_measureAligner.GetChildren()) {
+            Alignment *alignment = vrv_cast<Alignment *>(child);
+            for (const auto &[key, value] : alignment->GetGraceAligners()) {
+                value->SetGraceAlignmentXPos(m_doc);
+            }
+        }
+        return FUNCTOR_SIBLINGS;
+    }
+
     // We start a new Measure
     // Reset the previous time position and x_rel to 0;
     m_previousTime = 0;
@@ -117,12 +138,256 @@ FunctorCode CalcAlignmentXPosFunctor::VisitMeasureAligner(MeasureAligner *measur
 
 FunctorCode CalcAlignmentXPosFunctor::VisitSystem(System *system)
 {
+    if (m_doc->GetOptions()->m_spacingRule.GetValue()) {
+        const double ss = 2.0 * m_doc->GetDrawingUnit(100);
+        m_ruleScale = m_doc->GetOptions()->m_spacingRuleQuarter.GetValue() * ss;
+        // Once the systems are known, take the room of a quarter note that fills this one
+        if (m_doc->IsCastOff()) {
+            ListOfObjects measures = system->FindAllDescendantsByType(MEASURE, false);
+            RuleSums sums;
+            Measure *first = NULL;
+            for (Object *object : measures) {
+                Measure *measure = vrv_cast<Measure *>(object);
+                if (!measure->IsMeasuredMusic()) continue;
+                if (!first) first = measure;
+                const RuleSums one = this->RuleSpace(measure, false);
+                sums.flex += one.flex;
+                sums.fixed += one.fixed;
+            }
+            if (first && (sums.flex > 0.0)) {
+                const double available
+                    = (m_doc->m_drawingPageContentWidth - system->m_systemLeftMar - system->m_systemRightMar) / ss;
+                const double room = (available - this->RuleStart(first) - sums.fixed) / sums.flex;
+                if (room > 0.0) m_ruleScale = room * ss;
+            }
+        }
+        return FUNCTOR_CONTINUE;
+    }
+
     const double ratio = system->EstimateJustificationRatio(m_doc);
     if ((!system->IsLastOfMdiv() && !system->IsLastOfSelection()) || (ratio < m_estimatedJustificationRatio)) {
         m_estimatedJustificationRatio = ratio;
     }
 
     return FUNCTOR_CONTINUE;
+}
+
+//----------------------------------------------------------------------------
+// Ruled spacing (fakeverovio)
+//----------------------------------------------------------------------------
+
+double CalcAlignmentXPosFunctor::RuleStart(Measure *measure) const
+{
+    const Options *options = m_doc->GetOptions();
+    int keys = 0;
+    bool meter = false;
+    for (Object *child : measure->m_measureAligner.GetChildren()) {
+        Alignment *alignment = vrv_cast<Alignment *>(child);
+        if (!alignment->IsOfType({ ALIGNMENT_SCOREDEF_KEYSIG, ALIGNMENT_SCOREDEF_METERSIG })) continue;
+        for (Object *reference : alignment->GetChildren()) {
+            for (Object *object : reference->GetChildren()) {
+                if (object->Is(KEYSIG)) {
+                    keys = std::max(keys, vrv_cast<KeySig *>(object)->GetAccidCount());
+                }
+                else if (object->Is({ METERSIG, METERSIGGRP })) {
+                    meter = true;
+                }
+            }
+        }
+    }
+    return options->m_spacingRuleStart.GetValue() + options->m_spacingRulePerKey.GetValue() * keys
+        + options->m_spacingRuleMeter.GetValue() * (meter ? 1.0 : 0.0);
+}
+
+CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *measure, bool apply)
+{
+    const Options *options = m_doc->GetOptions();
+    const double alpha = options->m_spacingRuleAlpha.GetValue();
+    const double restFactor = options->m_spacingRuleRest.GetValue();
+    const double tail = options->m_spacingRuleTail.GetValue();
+    const double accidRoom = options->m_spacingRuleAccid.GetValue();
+    const double dotRoom = options->m_spacingRuleDot.GetValue();
+    const double graceRoom = options->m_spacingRuleGrace.GetValue();
+    const double head = options->m_spacingRuleHead.GetValue();
+    const bool sounding = options->m_spacingRuleSounding.GetValue();
+    const double ss = 2.0 * m_doc->GetDrawingUnit(100);
+    // (Measure::IsFirstInSystem takes the first measure of a section or an ending for the system's)
+    const Object *system = measure->GetFirstAncestor(SYSTEM);
+    const bool firstInSystem = system && (system->FindDescendantByType(MEASURE) == measure);
+
+    MeasureAligner &aligner = measure->m_measureAligner;
+    // Times in quarter notes (alignment times are in whole notes)
+    const double barTime = aligner.GetRightBarLineAlignment()->GetTime().ToDouble() * 4.0;
+
+    // The columns: alignments with notes, chords or rests that take time
+    struct Column {
+        Alignment *alignment = NULL;
+        double time = 0.0;
+        bool accid = false;
+        bool dot = false;
+        int graces = 0;
+        std::vector<std::tuple<double, double, bool>> events; // (end, duration, rest)
+    };
+    std::vector<Column> columns;
+    int graces = 0;
+    for (Object *child : aligner.GetChildren()) {
+        Alignment *alignment = vrv_cast<Alignment *>(child);
+        const AlignmentType type = alignment->GetType();
+        if ((type <= ALIGNMENT_MEASURE_LEFT_BARLINE) || (type >= ALIGNMENT_MEASURE_RIGHT_BARLINE)) continue;
+        if (type == ALIGNMENT_GRACENOTE) {
+            for (const auto &[key, graceAligner] : alignment->GetGraceAligners()) {
+                graces = std::max(graces, (int)graceAligner->GetChildCount(ALIGNMENT));
+            }
+            continue;
+        }
+        if (!alignment->IsOfType({ ALIGNMENT_DEFAULT, ALIGNMENT_FULLMEASURE, ALIGNMENT_FULLMEASURE2 })) continue;
+        Column column;
+        column.alignment = alignment;
+        column.time = alignment->GetTime().ToDouble() * 4.0;
+        for (Object *reference : alignment->GetChildren()) {
+            for (Object *object : reference->GetChildren()) {
+                LayerElement *element = dynamic_cast<LayerElement *>(object);
+                if (!element || element->IsGraceNote()) continue;
+                if (element->Is(ACCID)) {
+                    Accid *accid = vrv_cast<Accid *>(element);
+                    if (accid->HasAccid()) column.accid = true;
+                    continue;
+                }
+                const bool rest = element->Is({ REST, MREST, MULTIREST });
+                if (!rest && !element->Is({ NOTE, CHORD })) continue;
+                if (element->Is(NOTE) && element->GetFirstAncestor(CHORD, MAX_CHORD_DEPTH)) continue;
+                const double duration = element->Is({ MREST, MULTIREST })
+                    ? (barTime - column.time)
+                    : element->GetAlignmentDuration().ToDouble() * 4.0;
+                if (duration <= 0.0) continue;
+                column.events.push_back({ column.time + duration, duration, rest });
+                const DurationInterface *interface = element->GetDurationInterface();
+                if (interface && (interface->GetDots() > 0)) column.dot = true;
+            }
+        }
+        if (column.events.empty()) continue;
+        column.graces = graces;
+        graces = 0;
+        columns.push_back(column);
+    }
+
+    RuleSums sums;
+    if (columns.empty()) {
+        // Nothing that takes time: the measure gets the room of its length
+        sums.flex = (barTime > 0.0) ? pow(barTime, alpha) * tail : 0.0;
+        sums.fixed = firstInSystem ? 0.0 : head;
+        if (apply) {
+            for (Object *child : aligner.GetChildren()) {
+                Alignment *alignment = vrv_cast<Alignment *>(child);
+                if (alignment->GetType() <= ALIGNMENT_MEASURE_LEFT_BARLINE) continue;
+                const bool after = (alignment->GetType() >= ALIGNMENT_MEASURE_RIGHT_BARLINE);
+                alignment->SetXRel(after ? (int)round(sums.flex * m_ruleScale) : 0);
+                alignment->SetRuleFlex(after ? sums.flex * m_ruleScale : 0.0);
+            }
+        }
+        return sums;
+    }
+
+    // Walk the columns: duration rooms (flex) and fixed rooms (staff spaces) up to each column and the barline
+    const int n = (int)columns.size();
+    std::vector<double> flexAt(n, 0.0), fixedAt(n, 0.0);
+    double flex = 0.0;
+    double fixed = firstInSystem ? 0.0 : head + accidRoom * columns[0].accid + graceRoom * columns[0].graces;
+    fixedAt[0] = fixed;
+    double barFlex = 0.0, barFixed = 0.0;
+    std::vector<std::tuple<double, double, bool>> heard;
+    for (int i = 0; i < n; ++i) {
+        const Column &column = columns.at(i);
+        heard.erase(std::remove_if(heard.begin(), heard.end(),
+                        [&column](const auto &event) { return std::get<0>(event) <= column.time + 1e-6; }),
+            heard.end());
+        heard.insert(heard.end(), column.events.begin(), column.events.end());
+        const bool last = (i + 1 == n);
+        double end = column.time;
+        if (!last) {
+            end = columns.at(i + 1).time;
+        }
+        else {
+            for (const auto &event : heard) end = std::max(end, std::get<0>(event));
+        }
+        const double dt = std::max(end - column.time, 0.0);
+        double room = 0.0;
+        bool rest = false;
+        if (!sounding || heard.empty()) {
+            room = (dt > 0.0) ? pow(dt, alpha) : 0.0;
+            rest = !heard.empty()
+                && std::all_of(heard.begin(), heard.end(), [](const auto &event) { return std::get<2>(event); });
+        }
+        else {
+            const auto shortest = std::min_element(heard.begin(), heard.end(), [](const auto &a, const auto &b) {
+                return std::make_pair(std::get<1>(a), std::get<2>(a)) < std::make_pair(std::get<1>(b), std::get<2>(b));
+            });
+            const double d = std::get<1>(*shortest);
+            rest = std::get<2>(*shortest);
+            room = ((dt > 0.0) && (d > 0.0)) ? pow(d, alpha) * dt / d : 0.0;
+        }
+        if (rest) room *= restFactor;
+        if (last) room *= tail;
+        flex += room;
+        fixed += dotRoom * column.dot;
+        if (!last) {
+            fixed += accidRoom * columns.at(i + 1).accid + graceRoom * columns.at(i + 1).graces;
+            flexAt[i + 1] = flex;
+            fixedAt[i + 1] = fixed;
+        }
+        else {
+            barFlex = flex;
+            barFixed = fixed;
+        }
+    }
+    sums.flex = barFlex;
+    sums.fixed = barFixed;
+    if (!apply) return sums;
+
+    // Every alignment from the left barline to the right one stands where its time puts it
+    auto xOf = [&](double flexRoom, double fixedRoom) {
+        return (int)round(flexRoom * m_ruleScale + (fixedRoom - fixedAt[0]) * ss);
+    };
+    for (Object *child : aligner.GetChildren()) {
+        Alignment *alignment = vrv_cast<Alignment *>(child);
+        const AlignmentType type = alignment->GetType();
+        if (type <= ALIGNMENT_MEASURE_LEFT_BARLINE) continue;
+        if (type >= ALIGNMENT_MEASURE_RIGHT_BARLINE) {
+            alignment->SetXRel(xOf(barFlex, barFixed));
+            alignment->SetRuleFlex(barFlex * m_ruleScale);
+            continue;
+        }
+        const double time = alignment->GetTime().ToDouble() * 4.0;
+        // the first column at or after this time
+        int j = 0;
+        while ((j < n) && (columns.at(j).time < time - 1e-9)) ++j;
+        double flexRoom, fixedRoom;
+        if ((j < n) && (std::fabs(columns.at(j).time - time) < 1e-9)) {
+            flexRoom = flexAt[j];
+            fixedRoom = fixedAt[j];
+        }
+        else if (j == 0) {
+            flexRoom = flexAt[0];
+            fixedRoom = fixedAt[0];
+        }
+        else {
+            // between two columns (or the last one and the barline): by time
+            const double t0 = columns.at(j - 1).time;
+            const double t1 = (j < n) ? columns.at(j).time : std::max(barTime, t0);
+            const double f1 = (j < n) ? flexAt[j] : barFlex;
+            const double x1 = (j < n) ? fixedAt[j] : barFixed;
+            const double w = (t1 > t0) ? (time - t0) / (t1 - t0) : 0.0;
+            flexRoom = flexAt[j - 1] + w * (f1 - flexAt[j - 1]);
+            fixedRoom = fixedAt[j - 1] + w * (x1 - fixedAt[j - 1]);
+        }
+        alignment->SetXRel(xOf(flexRoom, fixedRoom));
+        alignment->SetRuleFlex(flexRoom * m_ruleScale);
+    }
+    const Column &first = columns.front();
+    const double target = firstInSystem ? this->RuleStart(measure) : fixedAt[0];
+    first.alignment->SetRuleTarget((int)round(target * ss));
+
+    return sums;
 }
 
 } // namespace vrv

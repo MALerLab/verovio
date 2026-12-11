@@ -760,6 +760,20 @@ public:
     OptionBool m_spacingDurDetection;
     OptionDbl m_spacingLinear;
     OptionDbl m_spacingNonLinear;
+    // Ruled spacing (fakeverovio): the room between columns from a rule learned on printed editions
+    OptionBool m_spacingRule;
+    OptionBool m_spacingRuleSounding;
+    OptionDbl m_spacingRuleAlpha;
+    OptionDbl m_spacingRuleQuarter;
+    OptionDbl m_spacingRuleRest;
+    OptionDbl m_spacingRuleTail;
+    OptionDbl m_spacingRuleAccid;
+    OptionDbl m_spacingRuleDot;
+    OptionDbl m_spacingRuleGrace;
+    OptionDbl m_spacingRuleHead;
+    OptionDbl m_spacingRuleStart;
+    OptionDbl m_spacingRulePerKey;
+    OptionDbl m_spacingRuleMeter;
     OptionDbl m_spacingOssia;
     OptionInt m_spacingStaff;
     OptionInt m_spacingSystem;

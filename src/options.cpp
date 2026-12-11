@@ -1509,6 +1509,62 @@ Options::Options()
     m_spacingNonLinear.Init(0.6, 0.0, 1.0);
     this->Register(&m_spacingNonLinear, "spacingNonLinear", &m_generalLayout);
 
+    // Ruled spacing (fakeverovio). All lengths are in staff spaces.
+    m_spacingRule.SetInfo("Spacing rule", "Space columns by the ruled spacing below instead of spacingLinear / spacingNonLinear");
+    m_spacingRule.Init(false);
+    this->Register(&m_spacingRule, "spacingRule", &m_generalLayout);
+
+    m_spacingRuleSounding.SetInfo("Spacing rule sounding",
+        "Room from the shortest note sounding over the interval (true) or from the time to the next column (false)");
+    m_spacingRuleSounding.Init(true);
+    this->Register(&m_spacingRuleSounding, "spacingRuleSounding", &m_generalLayout);
+
+    m_spacingRuleAlpha.SetInfo("Spacing rule alpha", "Room for a duration d (quarter notes) grows as d ** alpha");
+    m_spacingRuleAlpha.Init(0.6, 0.0, 1.5);
+    this->Register(&m_spacingRuleAlpha, "spacingRuleAlpha", &m_generalLayout);
+
+    m_spacingRuleQuarter.SetInfo(
+        "Spacing rule quarter", "Staff spaces for the room of a quarter note before a system is justified");
+    m_spacingRuleQuarter.Init(4.0, 0.5, 30.0);
+    this->Register(&m_spacingRuleQuarter, "spacingRuleQuarter", &m_generalLayout);
+
+    m_spacingRuleRest.SetInfo("Spacing rule rest", "Factor on the room when the note setting it is a rest");
+    m_spacingRuleRest.Init(1.0, 0.0, 10.0);
+    this->Register(&m_spacingRuleRest, "spacingRuleRest", &m_generalLayout);
+
+    m_spacingRuleTail.SetInfo("Spacing rule tail", "Factor on the room of a measure's last column");
+    m_spacingRuleTail.Init(1.0, 0.0, 10.0);
+    this->Register(&m_spacingRuleTail, "spacingRuleTail", &m_generalLayout);
+
+    m_spacingRuleAccid.SetInfo("Spacing rule accid", "Staff spaces added before a column with an accidental");
+    m_spacingRuleAccid.Init(0.0, -10.0, 10.0);
+    this->Register(&m_spacingRuleAccid, "spacingRuleAccid", &m_generalLayout);
+
+    m_spacingRuleDot.SetInfo("Spacing rule dot", "Staff spaces added after a column with a dot");
+    m_spacingRuleDot.Init(0.0, -10.0, 10.0);
+    this->Register(&m_spacingRuleDot, "spacingRuleDot", &m_generalLayout);
+
+    m_spacingRuleGrace.SetInfo("Spacing rule grace", "Staff spaces added before a column for each grace note");
+    m_spacingRuleGrace.Init(0.0, -10.0, 10.0);
+    this->Register(&m_spacingRuleGrace, "spacingRuleGrace", &m_generalLayout);
+
+    m_spacingRuleHead.SetInfo("Spacing rule head", "Staff spaces from a barline to the first column after it");
+    m_spacingRuleHead.Init(1.0, -10.0, 10.0);
+    this->Register(&m_spacingRuleHead, "spacingRuleHead", &m_generalLayout);
+
+    m_spacingRuleStart.SetInfo("Spacing rule start", "Staff spaces from the start of a system to its first column");
+    m_spacingRuleStart.Init(6.0, -10.0, 60.0);
+    this->Register(&m_spacingRuleStart, "spacingRuleStart", &m_generalLayout);
+
+    m_spacingRulePerKey.SetInfo(
+        "Spacing rule per key", "Staff spaces added to the start for each accidental of the widest key signature");
+    m_spacingRulePerKey.Init(0.0, -10.0, 10.0);
+    this->Register(&m_spacingRulePerKey, "spacingRulePerKey", &m_generalLayout);
+
+    m_spacingRuleMeter.SetInfo("Spacing rule meter", "Staff spaces added to the start when the system shows a meter");
+    m_spacingRuleMeter.Init(0.0, -20.0, 20.0);
+    this->Register(&m_spacingRuleMeter, "spacingRuleMeter", &m_generalLayout);
+
     m_spacingOssia.SetInfo("Spacing ossia", "Specify the factor of an ossia spacing in relation to staff spacing");
     m_spacingOssia.Init(0.35, 0.1, 1.0);
     this->Register(&m_spacingOssia, "spacingOssia", &m_generalLayout);

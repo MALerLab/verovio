@@ -11,11 +11,14 @@
 
 #include "doc.h"
 #include "elementpart.h"
+#include "measure.h"
 #include "section.h"
 #include "staff.h"
 #include "stem.h"
 #include "system.h"
 #include "vrv.h"
+
+#include <cmath>
 
 //----------------------------------------------------------------------------
 
@@ -29,6 +32,8 @@ JustifyXFunctor::JustifyXFunctor(Doc *doc) : DocFunctor(doc)
 {
     m_measureXRel = 0;
     m_justifiableRatio = 1.0;
+    m_ruleStretch = 0.0;
+    m_ruleMeasureFlex = 0.0;
     m_leftBarLineX = 0;
     m_rightBarLineX = 0;
     m_systemFullWidth = 0;
@@ -38,7 +43,18 @@ JustifyXFunctor::JustifyXFunctor(Doc *doc) : DocFunctor(doc)
 FunctorCode JustifyXFunctor::VisitAlignment(Alignment *alignment)
 {
     const AlignmentType alignmentType = alignment->GetType();
-    if (alignmentType <= ALIGNMENT_MEASURE_LEFT_BARLINE) {
+    if (m_doc->GetOptions()->m_spacingRule.GetValue()) {
+        // Ruled spacing (fakeverovio): stretch the duration rooms only
+        if (alignmentType <= ALIGNMENT_MEASURE_LEFT_BARLINE) {
+        }
+        else if (alignmentType < ALIGNMENT_MEASURE_RIGHT_BARLINE) {
+            alignment->SetXRel(alignment->GetXRel() + (int)round(m_ruleStretch * alignment->GetRuleFlex()));
+        }
+        else {
+            alignment->SetXRel(alignment->GetXRel() + (int)round(m_ruleStretch * m_ruleMeasureFlex));
+        }
+    }
+    else if (alignmentType <= ALIGNMENT_MEASURE_LEFT_BARLINE) {
         // Nothing to do for all left scoreDef elements and the left barline
     }
     else if (alignmentType < ALIGNMENT_MEASURE_RIGHT_BARLINE) {
@@ -82,6 +98,7 @@ FunctorCode JustifyXFunctor::VisitMeasureAligner(MeasureAligner *measureAligner)
 {
     m_leftBarLineX = measureAligner->GetLeftBarLineAlignment()->GetXRel();
     m_rightBarLineX = measureAligner->GetRightBarLineAlignment()->GetXRel();
+    m_ruleMeasureFlex = measureAligner->GetRightBarLineAlignment()->GetRuleFlex();
 
     return FUNCTOR_CONTINUE;
 }
@@ -113,6 +130,16 @@ FunctorCode JustifyXFunctor::VisitSystem(System *system)
         + (system->m_drawingTotalWidth - system->m_drawingJustifiableWidth); // m_drawingTotalWidth includes the labels
     m_justifiableRatio
         = (double)(m_systemFullWidth - nonJustifiableWidth) / ((double)system->m_drawingJustifiableWidth);
+
+    if (m_doc->GetOptions()->m_spacingRule.GetValue()) {
+        double flex = 0.0;
+        for (Object *object : system->FindAllDescendantsByType(MEASURE, false)) {
+            flex += vrv_cast<Measure *>(object)->m_measureAligner.GetRightBarLineAlignment()->GetRuleFlex();
+        }
+        m_ruleStretch = (flex > 0.0)
+            ? (double)(m_systemFullWidth - nonJustifiableWidth - system->m_drawingJustifiableWidth) / flex
+            : 0.0;
+    }
 
     if (m_justifiableRatio < 0.8) {
         // Arbitrary value for avoiding over-compressed justification

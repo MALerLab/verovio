@@ -112,6 +112,18 @@ public:
     ///@}
 
     /**
+     * @name Ruled spacing (fakeverovio): the duration room up to this alignment from the start of its measure, in
+     * drawing units (justification stretches only this), and where the first column of a measure should stand
+     * (VRV_UNSET for every other alignment)
+     */
+    ///@{
+    void SetRuleFlex(double flex) { m_ruleFlex = flex; }
+    double GetRuleFlex() const { return m_ruleFlex; }
+    void SetRuleTarget(int target) { m_ruleTarget = target; }
+    int GetRuleTarget() const { return m_ruleTarget; }
+    ///@}
+
+    /**
      * @name Weak ordering: for alignments in the same measure it is based on time, otherwise on the measure order
      */
     ///@{
@@ -264,6 +276,9 @@ private:
      * It is set by the AlignHorizontallyFunctor.
      */
     Fraction m_time;
+    /** Ruled spacing (fakeverovio), see SetRuleFlex */
+    double m_ruleFlex;
+    int m_ruleTarget;
     /**
      * Defines the type of alignment (see the AlignmentType enum).
      * We have different types because we want some events occuring at the same

@@ -53,13 +53,31 @@ public:
     FunctorCode VisitSystem(System *system) override;
     ///@}
 
+    /**
+     * Ruled spacing (fakeverovio): what a measure takes, the duration rooms (``flex``, a quarter note's room is 1
+     * before justification) and the fixed rooms (``fixed``, staff spaces).
+     */
+    struct RuleSums {
+        double flex = 0.0;
+        double fixed = 0.0;
+    };
+
 protected:
     //
 private:
-    //
+    /**
+     * Ruled spacing (fakeverovio): the rooms of the measure; with ``apply``, also set the x of its alignments,
+     * m_ruleScale drawing units to a unit of duration room, and the target of its first column.
+     */
+    RuleSums RuleSpace(Measure *measure, bool apply);
+    /** Ruled spacing: staff spaces from the system's start to its first column. */
+    double RuleStart(Measure *measure) const;
+
 public:
     //
 private:
+    // Ruled spacing: drawing units to a unit of duration room in the current system
+    double m_ruleScale;
     // The previous time position
     Fraction m_previousTime;
     // The previous x rel position

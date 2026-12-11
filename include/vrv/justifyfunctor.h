@@ -62,6 +62,10 @@ private:
     int m_measureXRel;
     // The justification ratio
     double m_justifiableRatio;
+    // Ruled spacing (fakeverovio): drawing units added to an alignment per drawing unit of duration room before it,
+    // and the duration room of the current measure
+    double m_ruleStretch;
+    double m_ruleMeasureFlex;
     // The left/right barline X position
     int m_leftBarLineX;
     int m_rightBarLineX;
