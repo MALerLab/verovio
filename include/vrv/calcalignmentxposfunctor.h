@@ -78,6 +78,8 @@ private:
     double RuleStep(Measure *measure, int step, const std::vector<std::string> &ids, bool bar) const;
     /** Ruled spacing: the play of a system's start (staff spaces), for the measure that opens it */
     double RuleStartShift(Measure *measure) const;
+    /** Ruled spacing: the play of the step from a barline to the measure's first column (staff spaces added) */
+    double RuleHeadShift(Measure *measure, const std::vector<std::string> &ids) const;
 
 public:
     //

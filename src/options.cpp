@@ -1592,6 +1592,11 @@ Options::Options()
     m_spacingRuleJitterStart.Init(0.0, 0.0, 20.0);
     this->Register(&m_spacingRuleJitterStart, "spacingRuleJitterStart", &m_generalLayout);
 
+    m_spacingRuleJitterHead.SetInfo("Spacing rule jitter head",
+        "Scale of the staff spaces drawn for the step from a barline to the first column after it (added, not multiplied)");
+    m_spacingRuleJitterHead.Init(0.0, 0.0, 20.0);
+    this->Register(&m_spacingRuleJitterHead, "spacingRuleJitterHead", &m_generalLayout);
+
     m_spacingRuleJitterDof.SetInfo("Spacing rule jitter dof",
         "Degrees of freedom of the Student t the play is drawn from (0: normal; fewer: heavier tails)");
     m_spacingRuleJitterDof.Init(0, 0, 100);
@@ -1599,8 +1604,9 @@ Options::Options()
 
     m_spacingRuleSteps.SetInfo("Spacing rule steps",
         "JSON {\"notes\": {id: e}, \"bars\": {measure id: e}, \"starts\": {measure id: d}}: the play given instead of "
-        "drawn, for the step ending at the column holding that note, chord or rest, at that measure's right barline, "
-        "and the start of the system that measure opens (staff spaces)");
+        "drawn, for the step ending at the column holding that note, chord or rest (a log factor; staff spaces added for "
+        "the step from a barline), at that measure's right barline, and the start of the system that measure opens "
+        "(staff spaces)");
     m_spacingRuleSteps.Init("");
     this->Register(&m_spacingRuleSteps, "spacingRuleSteps", &m_generalLayout);
 

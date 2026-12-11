@@ -779,6 +779,7 @@ public:
     OptionDbl m_spacingRuleJitterMeasure;
     OptionDbl m_spacingRuleJitterStep;
     OptionDbl m_spacingRuleJitterStart;
+    OptionDbl m_spacingRuleJitterHead;
     OptionInt m_spacingRuleJitterDof;
     OptionString m_spacingRuleSteps;
     OptionDbl m_spacingOssia;

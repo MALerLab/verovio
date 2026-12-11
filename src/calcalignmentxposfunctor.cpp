@@ -76,7 +76,8 @@ CalcAlignmentXPosFunctor::CalcAlignmentXPosFunctor(Doc *doc) : DocFunctor(doc)
     const Options *options = doc->GetOptions();
     if (options->m_spacingRule.GetValue()
         && ((options->m_spacingRuleJitterMeasure.GetValue() > 0.0) || (options->m_spacingRuleJitterStep.GetValue() > 0.0)
-            || (options->m_spacingRuleJitterStart.GetValue() > 0.0))) {
+            || (options->m_spacingRuleJitterStart.GetValue() > 0.0)
+            || (options->m_spacingRuleJitterHead.GetValue() > 0.0))) {
         int index = 0;
         for (Object *object : doc->FindAllDescendantsByType(MEASURE)) {
             m_measureIndex[vrv_cast<const Measure *>(object)] = index++;
@@ -286,6 +287,20 @@ double CalcAlignmentXPosFunctor::RuleStep(Measure *measure, int step, const std:
     return e;
 }
 
+double CalcAlignmentXPosFunctor::RuleHeadShift(Measure *measure, const std::vector<std::string> &ids) const
+{
+    for (const std::string &id : ids) {
+        const auto given = m_stepNotes.find(id);
+        if (given != m_stepNotes.end()) return given->second;
+    }
+    const Options *options = m_doc->GetOptions();
+    const double scale = options->m_spacingRuleJitterHead.GetValue();
+    if (scale <= 0.0) return 0.0;
+    const auto at = m_measureIndex.find(measure);
+    const uint64_t index = (at != m_measureIndex.end()) ? (uint64_t)at->second : 0;
+    return scale * RuleStudent(options->m_spacingRuleSeed.GetValue(), 4, index, options->m_spacingRuleJitterDof.GetValue());
+}
+
 double CalcAlignmentXPosFunctor::RuleStartShift(Measure *measure) const
 {
     const auto given = m_stepStarts.find(measure->GetID());
@@ -423,10 +438,11 @@ CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *
     const int n = (int)columns.size();
     std::vector<double> flexAt(n, 0.0), fixedAt(n, 0.0);
     double flex = 0.0;
-    double fixed = firstInSystem
-        ? 0.0
-        : (head + accidRoom * columns[0].accid + graceRoom * columns[0].graces)
-            * exp(this->RuleStep(measure, 0, columns[0].ids, false));
+    // the step from the barline: its play is staff spaces added (a rule may give it no room to multiply)
+    double fixed = firstInSystem ? 0.0
+                                 : std::max(0.0,
+                                     head + accidRoom * columns[0].accid + graceRoom * columns[0].graces
+                                         + this->RuleHeadShift(measure, columns[0].ids));
     fixedAt[0] = fixed;
     double barFlex = 0.0, barFixed = 0.0;
     std::vector<std::tuple<double, double, bool>> heard;
