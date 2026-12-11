@@ -520,6 +520,7 @@ void Alignment::Reset()
     m_type = ALIGNMENT_DEFAULT;
     m_ruleFlex = 0.0;
     m_ruleTarget = VRV_UNSET;
+    m_ruleAnchor = VRV_UNSET;
 
     this->ClearGraceAligners();
 }

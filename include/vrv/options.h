@@ -774,6 +774,7 @@ public:
     OptionDbl m_spacingRuleStart;
     OptionDbl m_spacingRulePerKey;
     OptionDbl m_spacingRuleMeter;
+    OptionString m_spacingRuleAnchors;
     OptionDbl m_spacingOssia;
     OptionInt m_spacingStaff;
     OptionInt m_spacingSystem;

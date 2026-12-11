@@ -11,6 +11,7 @@
 
 #include "accid.h"
 #include "doc.h"
+#include "jsonxx.h"
 #include "durationinterface.h"
 #include "keysig.h"
 #include "layerelement.h"
@@ -38,6 +39,23 @@ CalcAlignmentXPosFunctor::CalcAlignmentXPosFunctor(Doc *doc) : DocFunctor(doc)
     m_lastNonTimestamp = NULL;
     m_measureAligner = NULL;
     m_ruleScale = 0.0;
+
+    const std::string anchors = doc->GetOptions()->m_spacingRuleAnchors.GetValue();
+    if (doc->GetOptions()->m_spacingRule.GetValue() && !anchors.empty()) {
+        jsonxx::Object json;
+        if (!json.parse(anchors)) {
+            LogWarning("spacingRuleAnchors: cannot parse the JSON, no anchors");
+        }
+        else {
+            for (const auto &[name, into] : { std::make_pair(std::string("notes"), &m_noteAnchors),
+                     std::make_pair(std::string("bars"), &m_barAnchors) }) {
+                if (!json.has<jsonxx::Object>(name)) continue;
+                for (const auto &[id, value] : json.get<jsonxx::Object>(name).kv_map()) {
+                    if (value->is<jsonxx::Number>()) (*into)[id] = value->get<jsonxx::Number>();
+                }
+            }
+        }
+    }
 }
 
 FunctorCode CalcAlignmentXPosFunctor::VisitAlignment(Alignment *alignment)
@@ -226,6 +244,7 @@ CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *
         bool accid = false;
         bool dot = false;
         int graces = 0;
+        double anchor = std::nan(""); // staff spaces from the system's start (spacingRuleAnchors)
         std::vector<std::tuple<double, double, bool>> events; // (end, duration, rest)
     };
     std::vector<Column> columns;
@@ -248,6 +267,12 @@ CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *
             for (Object *object : reference->GetChildren()) {
                 LayerElement *element = dynamic_cast<LayerElement *>(object);
                 if (!element || element->IsGraceNote()) continue;
+                if (!m_noteAnchors.empty() && element->Is({ NOTE, CHORD, REST, MREST, MULTIREST })) {
+                    const auto anchor = m_noteAnchors.find(element->GetID());
+                    if (anchor != m_noteAnchors.end()) {
+                        column.anchor = std::isnan(column.anchor) ? anchor->second : std::min(column.anchor, anchor->second);
+                    }
+                }
                 if (element->Is(ACCID)) {
                     Accid *accid = vrv_cast<Accid *>(element);
                     if (accid->HasAccid()) column.accid = true;
@@ -342,6 +367,14 @@ CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *
     }
     sums.flex = barFlex;
     sums.fixed = barFixed;
+    // A measure with anchors stands where they put it: nothing of it to stretch
+    const auto barAnchor = m_barAnchors.find(measure->GetID());
+    const bool anchored = (barAnchor != m_barAnchors.end())
+        || std::any_of(columns.begin(), columns.end(), [](const Column &c) { return !std::isnan(c.anchor); });
+    if (anchored) {
+        sums.flex = 0.0;
+        sums.fixed = 0.0;
+    }
     if (!apply) return sums;
 
     // Every alignment from the left barline to the right one stands where its time puts it
@@ -382,6 +415,16 @@ CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *
         }
         alignment->SetXRel(xOf(flexRoom, fixedRoom));
         alignment->SetRuleFlex(flexRoom * m_ruleScale);
+    }
+    if (anchored) {
+        for (Object *child : aligner.GetChildren()) vrv_cast<Alignment *>(child)->SetRuleFlex(0.0);
+        for (const Column &column : columns) {
+            if (!std::isnan(column.anchor)) column.alignment->SetRuleAnchor((int)round(column.anchor * ss));
+        }
+        if (barAnchor != m_barAnchors.end()) {
+            aligner.GetRightBarLineAlignment()->SetRuleAnchor((int)round(barAnchor->second * ss));
+        }
+        return sums;
     }
     const Column &first = columns.front();
     const double target = firstInSystem ? this->RuleStart(measure) : fixedAt[0];

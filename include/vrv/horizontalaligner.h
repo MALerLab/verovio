@@ -121,6 +121,9 @@ public:
     double GetRuleFlex() const { return m_ruleFlex; }
     void SetRuleTarget(int target) { m_ruleTarget = target; }
     int GetRuleTarget() const { return m_ruleTarget; }
+    /** Where an anchor puts the alignment, from the start of its system (VRV_UNSET: no anchor) */
+    void SetRuleAnchor(int anchor) { m_ruleAnchor = anchor; }
+    int GetRuleAnchor() const { return m_ruleAnchor; }
     ///@}
 
     /**
@@ -279,6 +282,7 @@ private:
     /** Ruled spacing (fakeverovio), see SetRuleFlex */
     double m_ruleFlex;
     int m_ruleTarget;
+    int m_ruleAnchor;
     /**
      * Defines the type of alignment (see the AlignmentType enum).
      * We have different types because we want some events occuring at the same

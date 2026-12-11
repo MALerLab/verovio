@@ -10,6 +10,8 @@
 
 #include "functor.h"
 
+#include <map>
+
 namespace vrv {
 
 //----------------------------------------------------------------------------
@@ -78,6 +80,9 @@ public:
 private:
     // Ruled spacing: drawing units to a unit of duration room in the current system
     double m_ruleScale;
+    // Ruled spacing anchors (spacingRuleAnchors): staff spaces from the system's start, by note and by measure id
+    std::map<std::string, double> m_noteAnchors;
+    std::map<std::string, double> m_barAnchors;
     // The previous time position
     Fraction m_previousTime;
     // The previous x rel position

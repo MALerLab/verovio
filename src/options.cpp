@@ -1565,6 +1565,13 @@ Options::Options()
     m_spacingRuleMeter.Init(0.0, -20.0, 20.0);
     this->Register(&m_spacingRuleMeter, "spacingRuleMeter", &m_generalLayout);
 
+    m_spacingRuleAnchors.SetInfo("Spacing rule anchors",
+        "JSON {\"notes\": {id: x}, \"bars\": {measure id: x}}: where columns (by the id of a note, chord or rest in them) "
+        "and right barlines stand, in staff spaces from the start of their system; a measure with anchors is not "
+        "stretched by justification");
+    m_spacingRuleAnchors.Init("");
+    this->Register(&m_spacingRuleAnchors, "spacingRuleAnchors", &m_generalLayout);
+
     m_spacingOssia.SetInfo("Spacing ossia", "Specify the factor of an ossia spacing in relation to staff spacing");
     m_spacingOssia.Init(0.35, 0.1, 1.0);
     this->Register(&m_spacingOssia, "spacingOssia", &m_generalLayout);

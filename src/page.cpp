@@ -7,6 +7,8 @@
 
 #include "page.h"
 
+#include <algorithm>
+
 //----------------------------------------------------------------------------
 
 #include <cassert>
@@ -462,11 +464,15 @@ void Page::LayOutHorizontally()
         ListOfObjects measures = this->FindAllDescendantsByType(MEASURE);
         Measure *previous = NULL;
         const Object *previousSystem = NULL;
+        int start = 0; // where the measure starts, from the start of its system
         for (Object *object : measures) {
             Measure *measure = vrv_cast<Measure *>(object);
             // (not Measure::IsFirstInSystem: it takes the first measure of a section or an ending for the system's)
             const Object *system = measure->GetFirstAncestor(SYSTEM);
-            if (system != previousSystem) previous = NULL;
+            if (system != previousSystem) {
+                previous = NULL;
+                start = 0;
+            }
             previousSystem = system;
             Alignment *column = NULL;
             for (Object *child : measure->m_measureAligner.GetChildren()) {
@@ -491,6 +497,49 @@ void Page::LayOutHorizontally()
                     }
                 }
             }
+            // Anchors (spacingRuleAnchors): the anchored alignments where they say, the others carried along between them
+            std::vector<std::pair<int, int>> knots; // (x now, x wanted), both from the start of the measure
+            for (Object *child : measure->m_measureAligner.GetChildren()) {
+                Alignment *alignment = vrv_cast<Alignment *>(child);
+                if (alignment->GetRuleAnchor() != VRV_UNSET) {
+                    knots.push_back({ alignment->GetXRel(), alignment->GetRuleAnchor() - start });
+                }
+            }
+            if (!knots.empty()) {
+                std::sort(knots.begin(), knots.end());
+                for (size_t i = 1; i < knots.size(); ++i) {
+                    knots[i].second = std::max(knots[i].second, knots[i - 1].second);
+                }
+                for (Object *child : measure->m_measureAligner.GetChildren()) {
+                    Alignment *alignment = vrv_cast<Alignment *>(child);
+                    if (alignment->GetType() <= ALIGNMENT_MEASURE_LEFT_BARLINE) continue;
+                    const int x = alignment->GetXRel();
+                    int moved;
+                    if (x <= knots.front().first) {
+                        moved = x + knots.front().second - knots.front().first;
+                    }
+                    else if (x >= knots.back().first) {
+                        moved = x + knots.back().second - knots.back().first;
+                    }
+                    else {
+                        size_t i = 1;
+                        while (knots[i].first < x) ++i;
+                        const auto &[a0, b0] = knots[i - 1];
+                        const auto &[a1, b1] = knots[i];
+                        moved = (a1 > a0) ? b0 + (int)round((double)(x - a0) * (b1 - b0) / (a1 - a0)) : b0;
+                    }
+                    alignment->SetXRel(moved);
+                }
+                // The last measure of an anchored system: its staff lines run to the end of the system, as a justified
+                // system's do (the anchors already say where the barline stands)
+                const System *owner = vrv_cast<const System *>(system);
+                if (owner && (owner->FindDescendantByType(MEASURE, UNLIMITED_DEPTH, BACKWARD) == measure)) {
+                    const int end = doc->m_drawingPageContentWidth - owner->m_systemLeftMar - owner->m_systemRightMar - start;
+                    Alignment *right = measure->m_measureAligner.GetRightAlignment();
+                    if (end > right->GetXRel()) right->SetXRel(end);
+                }
+            }
+            start += measure->m_measureAligner.GetRightAlignment()->GetXRel();
             previous = measure;
         }
     }
