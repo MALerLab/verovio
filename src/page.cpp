@@ -530,13 +530,19 @@ void Page::LayOutHorizontally()
                     }
                     alignment->SetXRel(moved);
                 }
-                // The last measure of an anchored system: its staff lines run to the end of the system, as a justified
-                // system's do (the anchors already say where the barline stands)
+                // The last measure of an anchored system ends where the system does, as a justified system's does: its
+                // barline (whatever its kind and width) closes the staff at the system's end, and what follows the
+                // barline moves with it
                 const System *owner = vrv_cast<const System *>(system);
                 if (owner && (owner->FindDescendantByType(MEASURE, UNLIMITED_DEPTH, BACKWARD) == measure)) {
                     const int end = doc->m_drawingPageContentWidth - owner->m_systemLeftMar - owner->m_systemRightMar - start;
-                    Alignment *right = measure->m_measureAligner.GetRightAlignment();
-                    if (end > right->GetXRel()) right->SetXRel(end);
+                    const int shift = end - measure->m_measureAligner.GetRightAlignment()->GetXRel();
+                    for (Object *child : measure->m_measureAligner.GetChildren()) {
+                        Alignment *alignment = vrv_cast<Alignment *>(child);
+                        if (alignment->GetType() >= ALIGNMENT_MEASURE_RIGHT_BARLINE) {
+                            alignment->SetXRel(alignment->GetXRel() + shift);
+                        }
+                    }
                 }
             }
             start += measure->m_measureAligner.GetRightAlignment()->GetXRel();
