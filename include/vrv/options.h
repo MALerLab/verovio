@@ -775,6 +775,12 @@ public:
     OptionDbl m_spacingRulePerKey;
     OptionDbl m_spacingRuleMeter;
     OptionString m_spacingRuleAnchors;
+    OptionInt m_spacingRuleSeed;
+    OptionDbl m_spacingRuleJitterMeasure;
+    OptionDbl m_spacingRuleJitterStep;
+    OptionDbl m_spacingRuleJitterStart;
+    OptionInt m_spacingRuleJitterDof;
+    OptionString m_spacingRuleSteps;
     OptionDbl m_spacingOssia;
     OptionInt m_spacingStaff;
     OptionInt m_spacingSystem;

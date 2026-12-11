@@ -56,6 +56,32 @@ CalcAlignmentXPosFunctor::CalcAlignmentXPosFunctor(Doc *doc) : DocFunctor(doc)
             }
         }
     }
+    const std::string steps = doc->GetOptions()->m_spacingRuleSteps.GetValue();
+    if (doc->GetOptions()->m_spacingRule.GetValue() && !steps.empty()) {
+        jsonxx::Object json;
+        if (!json.parse(steps)) {
+            LogWarning("spacingRuleSteps: cannot parse the JSON, no steps given");
+        }
+        else {
+            for (const auto &[name, into] : { std::make_pair(std::string("notes"), &m_stepNotes),
+                     std::make_pair(std::string("bars"), &m_stepBars),
+                     std::make_pair(std::string("starts"), &m_stepStarts) }) {
+                if (!json.has<jsonxx::Object>(name)) continue;
+                for (const auto &[id, value] : json.get<jsonxx::Object>(name).kv_map()) {
+                    if (value->is<jsonxx::Number>()) (*into)[id] = value->get<jsonxx::Number>();
+                }
+            }
+        }
+    }
+    const Options *options = doc->GetOptions();
+    if (options->m_spacingRule.GetValue()
+        && ((options->m_spacingRuleJitterMeasure.GetValue() > 0.0) || (options->m_spacingRuleJitterStep.GetValue() > 0.0)
+            || (options->m_spacingRuleJitterStart.GetValue() > 0.0))) {
+        int index = 0;
+        for (Object *object : doc->FindAllDescendantsByType(MEASURE)) {
+            m_measureIndex[vrv_cast<const Measure *>(object)] = index++;
+        }
+    }
 }
 
 FunctorCode CalcAlignmentXPosFunctor::VisitAlignment(Alignment *alignment)
@@ -175,7 +201,8 @@ FunctorCode CalcAlignmentXPosFunctor::VisitSystem(System *system)
             if (first && (sums.flex > 0.0)) {
                 const double available
                     = (m_doc->m_drawingPageContentWidth - system->m_systemLeftMar - system->m_systemRightMar) / ss;
-                const double room = (available - this->RuleStart(first) - sums.fixed) / sums.flex;
+                const double room
+                    = (available - this->RuleStart(first) - this->RuleStartShift(first) - sums.fixed) / sums.flex;
                 if (room > 0.0) m_ruleScale = room * ss;
             }
         }
@@ -193,6 +220,83 @@ FunctorCode CalcAlignmentXPosFunctor::VisitSystem(System *system)
 //----------------------------------------------------------------------------
 // Ruled spacing (fakeverovio)
 //----------------------------------------------------------------------------
+
+namespace {
+
+    // The play is drawn from a hash of (seed, what it is for, index): the same in every pass and on every machine
+    uint64_t RuleMix(uint64_t x)
+    {
+        x += 0x9e3779b97f4a7c15ULL;
+        x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+        x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+        return x ^ (x >> 31);
+    }
+
+    double RuleUniform(int seed, uint64_t what, uint64_t index)
+    {
+        const uint64_t h = RuleMix(RuleMix(RuleMix((uint64_t)seed) ^ what) ^ (index + 1));
+        return ((double)(h >> 11) + 0.5) / 9007199254740992.0; // in (0, 1)
+    }
+
+    double RuleNormal(int seed, uint64_t what, uint64_t index)
+    {
+        const double u1 = RuleUniform(seed, what, 2 * index);
+        const double u2 = RuleUniform(seed, what, 2 * index + 1);
+        return sqrt(-2.0 * log(u1)) * cos(2.0 * M_PI * u2);
+    }
+
+    double RuleStudent(int seed, uint64_t what, uint64_t index, int dof)
+    {
+        const uint64_t base = index * (uint64_t)(dof + 1);
+        const double z = RuleNormal(seed, what, base);
+        if (dof <= 0) return z;
+        double chi = 0.0;
+        for (int j = 1; j <= dof; ++j) {
+            const double y = RuleNormal(seed, what, base + j);
+            chi += y * y;
+        }
+        return z / sqrt(chi / dof);
+    }
+
+} // namespace
+
+double CalcAlignmentXPosFunctor::RuleStep(Measure *measure, int step, const std::vector<std::string> &ids, bool bar) const
+{
+    if (bar) {
+        const auto given = m_stepBars.find(measure->GetID());
+        if (given != m_stepBars.end()) return given->second;
+    }
+    else {
+        for (const std::string &id : ids) {
+            const auto given = m_stepNotes.find(id);
+            if (given != m_stepNotes.end()) return given->second;
+        }
+    }
+    const Options *options = m_doc->GetOptions();
+    const double perMeasure = options->m_spacingRuleJitterMeasure.GetValue();
+    const double perStep = options->m_spacingRuleJitterStep.GetValue();
+    if ((perMeasure <= 0.0) && (perStep <= 0.0)) return 0.0;
+    const auto at = m_measureIndex.find(measure);
+    const uint64_t index = (at != m_measureIndex.end()) ? (uint64_t)at->second : 0;
+    const int seed = options->m_spacingRuleSeed.GetValue();
+    const int dof = options->m_spacingRuleJitterDof.GetValue();
+    double e = 0.0;
+    if (perMeasure > 0.0) e += perMeasure * RuleStudent(seed, 1, index, dof);
+    if (perStep > 0.0) e += perStep * RuleStudent(seed, 2 + (index << 16), (uint64_t)step, dof);
+    return e;
+}
+
+double CalcAlignmentXPosFunctor::RuleStartShift(Measure *measure) const
+{
+    const auto given = m_stepStarts.find(measure->GetID());
+    if (given != m_stepStarts.end()) return given->second;
+    const Options *options = m_doc->GetOptions();
+    const double scale = options->m_spacingRuleJitterStart.GetValue();
+    if (scale <= 0.0) return 0.0;
+    const auto at = m_measureIndex.find(measure);
+    const uint64_t index = (at != m_measureIndex.end()) ? (uint64_t)at->second : 0;
+    return scale * RuleStudent(options->m_spacingRuleSeed.GetValue(), 3, index, options->m_spacingRuleJitterDof.GetValue());
+}
 
 double CalcAlignmentXPosFunctor::RuleStart(Measure *measure) const
 {
@@ -245,6 +349,7 @@ CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *
         bool dot = false;
         int graces = 0;
         double anchor = std::nan(""); // staff spaces from the system's start (spacingRuleAnchors)
+        std::vector<std::string> ids; // of its notes, chords and rests (spacingRuleSteps)
         std::vector<std::tuple<double, double, bool>> events; // (end, duration, rest)
     };
     std::vector<Column> columns;
@@ -267,6 +372,7 @@ CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *
             for (Object *object : reference->GetChildren()) {
                 LayerElement *element = dynamic_cast<LayerElement *>(object);
                 if (!element || element->IsGraceNote()) continue;
+                if (element->Is({ NOTE, CHORD, REST, MREST, MULTIREST })) column.ids.push_back(element->GetID());
                 if (!m_noteAnchors.empty() && element->Is({ NOTE, CHORD, REST, MREST, MULTIREST })) {
                     const auto anchor = m_noteAnchors.find(element->GetID());
                     if (anchor != m_noteAnchors.end()) {
@@ -317,7 +423,10 @@ CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *
     const int n = (int)columns.size();
     std::vector<double> flexAt(n, 0.0), fixedAt(n, 0.0);
     double flex = 0.0;
-    double fixed = firstInSystem ? 0.0 : head + accidRoom * columns[0].accid + graceRoom * columns[0].graces;
+    double fixed = firstInSystem
+        ? 0.0
+        : (head + accidRoom * columns[0].accid + graceRoom * columns[0].graces)
+            * exp(this->RuleStep(measure, 0, columns[0].ids, false));
     fixedAt[0] = fixed;
     double barFlex = 0.0, barFixed = 0.0;
     std::vector<std::tuple<double, double, bool>> heard;
@@ -353,10 +462,13 @@ CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *
         }
         if (rest) room *= restFactor;
         if (last) room *= tail;
-        flex += room;
-        fixed += dotRoom * column.dot;
+        double stepFixed = dotRoom * column.dot;
+        if (!last) stepFixed += accidRoom * columns.at(i + 1).accid + graceRoom * columns.at(i + 1).graces;
+        static const std::vector<std::string> none;
+        const double play = exp(this->RuleStep(measure, i + 1, last ? none : columns.at(i + 1).ids, last));
+        flex += room * play;
+        fixed += stepFixed * play;
         if (!last) {
-            fixed += accidRoom * columns.at(i + 1).accid + graceRoom * columns.at(i + 1).graces;
             flexAt[i + 1] = flex;
             fixedAt[i + 1] = fixed;
         }
@@ -427,7 +539,7 @@ CalcAlignmentXPosFunctor::RuleSums CalcAlignmentXPosFunctor::RuleSpace(Measure *
         return sums;
     }
     const Column &first = columns.front();
-    const double target = firstInSystem ? this->RuleStart(measure) : fixedAt[0];
+    const double target = firstInSystem ? this->RuleStart(measure) + this->RuleStartShift(measure) : fixedAt[0];
     first.alignment->SetRuleTarget((int)round(target * ss));
 
     return sums;

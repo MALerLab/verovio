@@ -74,6 +74,10 @@ private:
     RuleSums RuleSpace(Measure *measure, bool apply);
     /** Ruled spacing: staff spaces from the system's start to its first column. */
     double RuleStart(Measure *measure) const;
+    /** Ruled spacing: the play of a step (log factor): given (spacingRuleSteps) or drawn */
+    double RuleStep(Measure *measure, int step, const std::vector<std::string> &ids, bool bar) const;
+    /** Ruled spacing: the play of a system's start (staff spaces), for the measure that opens it */
+    double RuleStartShift(Measure *measure) const;
 
 public:
     //
@@ -83,6 +87,11 @@ private:
     // Ruled spacing anchors (spacingRuleAnchors): staff spaces from the system's start, by note and by measure id
     std::map<std::string, double> m_noteAnchors;
     std::map<std::string, double> m_barAnchors;
+    // Ruled spacing play given (spacingRuleSteps), and each measure's place in the document (the key of a drawn play)
+    std::map<std::string, double> m_stepNotes;
+    std::map<std::string, double> m_stepBars;
+    std::map<std::string, double> m_stepStarts;
+    std::map<const Measure *, int> m_measureIndex;
     // The previous time position
     Fraction m_previousTime;
     // The previous x rel position
