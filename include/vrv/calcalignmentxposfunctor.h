@@ -94,6 +94,7 @@ private:
     std::map<std::string, double> m_stepBars;
     std::map<std::string, double> m_stepStarts;
     std::map<const Measure *, int> m_measureIndex;
+    std::map<const Object *, int> m_systemIndex;
     // The previous time position
     Fraction m_previousTime;
     // The previous x rel position

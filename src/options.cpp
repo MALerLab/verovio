@@ -1597,6 +1597,12 @@ Options::Options()
     m_spacingRuleJitterHead.Init(0.0, 0.0, 20.0);
     this->Register(&m_spacingRuleJitterHead, "spacingRuleJitterHead", &m_generalLayout);
 
+    m_spacingRuleJitterHeadSystem.SetInfo("Spacing rule jitter head system",
+        "Scale of the staff spaces drawn once per system and added to every step from a barline to the first column "
+        "after it in that system (an edition's systems are looser or tighter after their barlines as a whole)");
+    m_spacingRuleJitterHeadSystem.Init(0.0, 0.0, 20.0);
+    this->Register(&m_spacingRuleJitterHeadSystem, "spacingRuleJitterHeadSystem", &m_generalLayout);
+
     m_spacingRuleJitterDof.SetInfo("Spacing rule jitter dof",
         "Degrees of freedom of the Student t the play is drawn from (0: normal; fewer: heavier tails)");
     m_spacingRuleJitterDof.Init(0, 0, 100);

@@ -77,10 +77,15 @@ CalcAlignmentXPosFunctor::CalcAlignmentXPosFunctor(Doc *doc) : DocFunctor(doc)
     if (options->m_spacingRule.GetValue()
         && ((options->m_spacingRuleJitterMeasure.GetValue() > 0.0) || (options->m_spacingRuleJitterStep.GetValue() > 0.0)
             || (options->m_spacingRuleJitterStart.GetValue() > 0.0)
-            || (options->m_spacingRuleJitterHead.GetValue() > 0.0))) {
+            || (options->m_spacingRuleJitterHead.GetValue() > 0.0)
+            || (options->m_spacingRuleJitterHeadSystem.GetValue() > 0.0))) {
         int index = 0;
         for (Object *object : doc->FindAllDescendantsByType(MEASURE)) {
             m_measureIndex[vrv_cast<const Measure *>(object)] = index++;
+        }
+        index = 0;
+        for (Object *object : doc->FindAllDescendantsByType(SYSTEM)) {
+            m_systemIndex[object] = index++;
         }
     }
 }
@@ -295,10 +300,24 @@ double CalcAlignmentXPosFunctor::RuleHeadShift(Measure *measure, const std::vect
     }
     const Options *options = m_doc->GetOptions();
     const double scale = options->m_spacingRuleJitterHead.GetValue();
-    if (scale <= 0.0) return 0.0;
-    const auto at = m_measureIndex.find(measure);
-    const uint64_t index = (at != m_measureIndex.end()) ? (uint64_t)at->second : 0;
-    return scale * RuleStudent(options->m_spacingRuleSeed.GetValue(), 4, index, options->m_spacingRuleJitterDof.GetValue());
+    const double perSystem = options->m_spacingRuleJitterHeadSystem.GetValue();
+    if ((scale <= 0.0) && (perSystem <= 0.0)) return 0.0;
+    const int seed = options->m_spacingRuleSeed.GetValue();
+    const int dof = options->m_spacingRuleJitterDof.GetValue();
+    double e = 0.0;
+    if (scale > 0.0) {
+        const auto at = m_measureIndex.find(measure);
+        const uint64_t index = (at != m_measureIndex.end()) ? (uint64_t)at->second : 0;
+        e += scale * RuleStudent(seed, 4, index, dof);
+    }
+    if (perSystem > 0.0) {
+        // one draw for every head step of the measure's system
+        const Object *system = measure->GetFirstAncestor(SYSTEM);
+        const auto at = m_systemIndex.find(system);
+        const uint64_t index = (at != m_systemIndex.end()) ? (uint64_t)at->second : 0;
+        e += perSystem * RuleStudent(seed, 5, index, dof);
+    }
+    return e;
 }
 
 double CalcAlignmentXPosFunctor::RuleStartShift(Measure *measure) const
